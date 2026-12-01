@@ -1,207 +1,792 @@
-virtual_drone_mvp.html
-100%
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Virtual Drone Lab | MVP</title>
+<title>Virtual Drone Lab | v2</title>
 <style>
   :root { --bg:#08111f; --panel:#111e30; --line:#263b55; --gold:#f4c76b;
           --cyan:#56d8e8; --text:#eaf2fb; --muted:#9db0c7; }
   * { box-sizing:border-box; }
-  body { margin:0; background:radial-gradient(circle at top,#172a42,#07101c 65%);
+  body { margin:0; background:radial-gradient(circle at top,#172a42,#07101c 65%) fixed;
          color:var(--text); font:15px/1.45 system-ui,Segoe UI,Arial,sans-serif; }
   header { padding:22px 18px 10px; text-align:center; }
   header h1 { margin:0; color:var(--gold); letter-spacing:.08em; font-size:clamp(24px,4vw,36px); }
   header p { margin:7px 0 0; color:var(--muted); }
-  .app { width:min(1100px,96vw); margin:16px auto 34px; display:grid;
-         grid-template-columns:minmax(0,1fr) 285px; gap:14px; }
+  .app { width:min(1200px,96vw); margin:16px auto 20px; display:grid;
+         grid-template-columns:minmax(0,1fr) 330px; gap:14px; align-items:start; }
   .screen,.panel { background:rgba(17,30,48,.94); border:1px solid var(--line);
                    border-radius:16px; box-shadow:0 18px 50px #0005; overflow:hidden; }
   .screen-top { display:flex; justify-content:space-between; gap:10px; padding:12px 15px;
                 border-bottom:1px solid var(--line); color:var(--muted); font-size:13px; }
-  canvas { display:block; width:100%; height:auto; aspect-ratio: 16/10; background:#0b1725; }
+  #flightState { color:var(--cyan); font-weight:700; letter-spacing:.06em; }
+  canvas { display:block; width:100%; height:auto; aspect-ratio:16/10; background:#0b1725; }
+  .side { display:flex; flex-direction:column; gap:14px; }
   .panel { padding:16px; }
   .panel h2 { margin:0 0 12px; font-size:16px; color:var(--gold); }
   .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .stat { background:#0b1725; border:1px solid var(--line); border-radius:10px; padding:10px; }
+  .stat { background:#0b1725; border:1px solid var(--line); border-radius:10px; padding:9px 10px; }
   .stat small { display:block; color:var(--muted); font-size:11px; text-transform:uppercase; }
-  .stat strong { display:block; font-size:19px; margin-top:3px; }
-  .bar { height:7px; background:#26384d; border-radius:8px; overflow:hidden; margin-top:7px; }
+  .stat strong { display:block; font-size:18px; margin-top:2px; }
+  .bar { height:7px; background:#26384d; border-radius:8px; overflow:hidden; margin-top:6px; }
   .bar span { display:block; height:100%; width:100%; background:var(--cyan); transition:width .2s; }
-  .controls { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:15px; }
-  button { border:1px solid #36516f; background:#1a2d45; color:var(--text); padding:10px 9px;
-           border-radius:9px; font-weight:650; cursor:pointer; }
+  .controls { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px; }
+  button { border:1px solid #36516f; background:#1a2d45; color:var(--text); padding:9px;
+           border-radius:9px; font-weight:650; cursor:pointer; font-size:13px; transition:.15s; }
   button:hover { border-color:var(--cyan); transform:translateY(-1px); }
   button.primary { background:var(--gold); color:#1b1a16; border-color:var(--gold); }
   button.wide { grid-column:1/-1; }
-  .keys { margin-top:16px; padding-top:13px; border-top:1px solid var(--line); }
   .keys p { color:var(--muted); font-size:12px; margin:5px 0; }
-  kbd { display:inline-block; min-width:24px; padding:2px 6px; margin:1px;
-        text-align:center; background:#233951; border:1px solid #3b5875; border-radius:5px;
-        color:#fff; font:12px ui-monospace,monospace; }
-  .status { margin-top:13px; color:var(--cyan); font-size:13px; min-height:38px; }
-  .hint { width:min(1100px,96vw); margin:-20px auto 28px; color:var(--muted); font-size:12px; text-align:center; }
-  @media(max-width:760px){ .app{grid-template-columns:1fr;} .panel{order:-1;} }
+  kbd { display:inline-block; min-width:24px; padding:2px 6px; margin:1px; text-align:center;
+        background:#233951; border:1px solid #3b5875; border-radius:5px; color:#fff;
+        font:12px ui-monospace,monospace; }
+  .status { margin-top:12px; color:var(--cyan); font-size:13px; min-height:38px; }
+  .hint { width:min(1200px,96vw); margin:0 auto 28px; color:var(--muted); font-size:12px; text-align:center; }
+
+  /* customization */
+  details { border:1px solid var(--line); border-radius:10px; margin-bottom:8px; background:#0b1725; }
+  summary { cursor:pointer; padding:9px 12px; font-weight:650; color:var(--text); font-size:13px; list-style:none; }
+  summary::before { content:"▸ "; color:var(--gold); }
+  details[open] summary::before { content:"▾ "; }
+  .grp { padding:2px 12px 10px; display:grid; gap:9px; }
+  .row { display:grid; grid-template-columns:105px 1fr 38px; align-items:center; gap:8px; font-size:12px; color:var(--muted); }
+  .row.short { grid-template-columns:105px 1fr; }
+  .row output { text-align:right; color:var(--text); font:11px ui-monospace,monospace; }
+  input[type=range] { width:100%; accent-color:var(--cyan); }
+  input[type=color] { width:100%; height:26px; border:1px solid var(--line); background:none; border-radius:6px; padding:0; cursor:pointer; }
+  select { width:100%; background:#1a2d45; color:var(--text); border:1px solid #36516f; border-radius:7px; padding:5px; }
+  input[type=checkbox] { width:18px; height:18px; accent-color:var(--cyan); }
+  .presets { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:10px; }
+  .presets button { padding:7px 4px; font-size:12px; }
+  .tools { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:6px; }
+  @media(max-width:860px){ .app{grid-template-columns:1fr;} }
 </style>
 </head>
 <body>
 <header>
   <h1>VIRTUAL DRONE LAB</h1>
-  <p>Build • Fly • Understand — a browser-based flight simulator MVP</p>
+  <p>Build • Customize • Fly — an animated browser flight simulator</p>
 </header>
+
 <main class="app">
   <section class="screen">
     <div class="screen-top"><span>FLIGHT DECK / SIMULATION MODE</span><span id="flightState">GROUNDED</span></div>
     <canvas id="flightCanvas" width="960" height="600" aria-label="Virtual drone flight simulation"></canvas>
   </section>
-  <aside class="panel">
-    <h2>LIVE TELEMETRY</h2>
-    <div class="stats">
-      <div class="stat"><small>Altitude</small><strong id="altitude">0 m</strong></div>
-      <div class="stat"><small>Speed</small><strong id="speed">0 km/h</strong></div>
-      <div class="stat"><small>Heading</small><strong id="heading">000°</strong></div>
-      <div class="stat"><small>Battery</small><strong id="battery">100%</strong><div class="bar"><span id="batteryBar"></span></div></div>
-      <div class="stat"><small>Position X</small><strong id="posX">0</strong></div>
-      <div class="stat"><small>Position Y</small><strong id="posY">0</strong></div>
+
+  <aside class="side">
+    <div class="panel">
+      <h2>LIVE TELEMETRY</h2>
+      <div class="stats">
+        <div class="stat"><small>Altitude</small><strong id="altitude">0 m</strong></div>
+        <div class="stat"><small>Speed</small><strong id="speed">0 km/h</strong></div>
+        <div class="stat"><small>Heading</small><strong id="heading">000°</strong></div>
+        <div class="stat"><small>Battery</small><strong id="battery">100%</strong><div class="bar"><span id="batteryBar"></span></div></div>
+        <div class="stat"><small>Rotor RPM</small><strong id="rpm">0</strong></div>
+        <div class="stat"><small>Wind</small><strong id="windT">0 m/s</strong></div>
+        <div class="stat"><small>Position X</small><strong id="posX">0</strong></div>
+        <div class="stat"><small>Position Y</small><strong id="posY">0</strong></div>
+      </div>
+      <div class="controls">
+        <button class="primary" id="takeoff">▲ TAKE OFF</button>
+        <button id="land">▼ LAND</button>
+        <button id="reset">↺ RESET</button>
+        <button id="stabilize">◎ STABILIZE</button>
+        <button class="wide" id="mission">▶ RUN WAYPOINT MISSION</button>
+      </div>
+      <div class="status" id="status" role="status">System ready. Press TAKE OFF to begin.</div>
+      <div class="keys">
+        <h2>FLIGHT CONTROLS</h2>
+        <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows — move</p>
+        <p><kbd>Q</kbd><kbd>E</kbd> Rotate left / right</p>
+        <p><kbd>R</kbd><kbd>F</kbd> Climb / descend</p>
+        <p><kbd>Space</kbd> Brake and hover</p>
+      </div>
     </div>
-    <div class="controls">
-      <button class="primary" id="takeoff">▲ TAKE OFF</button>
-      <button id="land">▼ LAND</button>
-      <button id="reset">↺ RESET</button>
-      <button id="stabilize">◎ STABILIZE</button>
-      <button class="wide" id="mission">▶ RUN MINI MISSION</button>
+
+    <div class="panel">
+      <h2>CUSTOMIZE</h2>
+      <div class="presets" id="presets"></div>
+      <div id="custom"></div>
+      <div class="tools">
+        <button id="randomize">🎲 Random</button>
+        <button id="resetCfg">Defaults</button>
+        <button id="shot">📷 Photo</button>
+      </div>
     </div>
-    <div class="keys">
-      <h2>FLIGHT CONTROLS</h2>
-      <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move forward / left / back / right</p>
-      <p><kbd>Q</kbd><kbd>E</kbd> Rotate heading</p>
-      <p><kbd>R</kbd><kbd>F</kbd> Increase / decrease altitude</p>
-      <p><kbd>Space</kbd> Stabilize and hover</p>
-      <p><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> Also move the drone</p>
-    </div>
-    <div class="status" id="status" role="status">System ready. Press TAKE OFF to begin.</div>
   </aside>
 </main>
 <p class="hint">Learning prototype only. This is a visual simulation — it does not connect to or control a physical drone.</p>
+
 <script>
 (() => {
   const canvas = document.getElementById("flightCanvas");
   const ctx = canvas.getContext("2d");
   const $ = id => document.getElementById(id);
-  const state = { x:0, y:0, z:0, heading:0, vx:0, vy:0, battery:100, flying:false, mission:false };
-  const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
-  const rad = d => d * Math.PI / 180;
+  const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+  const rad = d => d*Math.PI/180;
+  const mod = (n,m) => ((n%m)+m)%m;
+  const rnd = (a,b) => a+Math.random()*(b-a);
+  const W = canvas.width, H = canvas.height;
 
-  function notify(message){ $("status").textContent = message; }
+  /* ---------- settings ---------- */
+  const DEFAULTS = {
+    shape:"rounded", arms:4, layout:"x", blades:2, size:1,
+    bodyColor:"#eaf2fb", armColor:"#56d8e8", propColor:"#f4c76b",
+    ledFront:"#56ff9a", ledRear:"#ff4d6d", glowLights:true,
+    trailOn:true, trailStyle:"glow", trailColor:"#56d8e8",
+    dust:true, weather:"clear", wind:0, windDir:90, bob:true, shake:true,
+    power:14, maxSpeed:12, drag:1.6, climb:6, drain:0.6, timeScale:1,
+    theme:"night", camFollow:true, zoom:1, grid:true, showPath:true, minimap:true, hud:true, sound:false
+  };
+  let cfg = Object.assign({}, DEFAULTS);
+  try { Object.assign(cfg, JSON.parse(localStorage.getItem("droneLabCfg")||"{}")); } catch(e){}
+  const saveCfg = () => { try { localStorage.setItem("droneLabCfg", JSON.stringify(cfg)); } catch(e){} };
+
+  const THEMES = {
+    night:  { g1:"#0a1524", g2:"#0f2238", grid:"rgba(86,216,232,.13)", accent:"#56d8e8", stars:1, cloud:.07, dust:"170,190,210", cloudTint:"150,175,205" },
+    day:    { g1:"#6bbf73", g2:"#3f9552", grid:"rgba(255,255,255,.20)", accent:"#ffffff", stars:0, cloud:.85, dust:"220,205,160", cloudTint:"255,255,255" },
+    sunset: { g1:"#33203f", g2:"#8a4156", grid:"rgba(255,190,120,.22)", accent:"#ffb36b", stars:.5, cloud:.4, dust:"255,190,140", cloudTint:"255,185,140" },
+    neon:   { g1:"#07021a", g2:"#1c0640", grid:"rgba(255,47,214,.35)", accent:"#ff2fd6", stars:1, cloud:0, dust:"255,120,230", cloudTint:"255,120,230" },
+    mars:   { g1:"#7e341d", g2:"#b8603a", grid:"rgba(255,215,170,.20)", accent:"#ffd2a8", stars:0, cloud:.18, dust:"230,170,120", cloudTint:"240,190,150" }
+  };
+
+  /* ---------- sim state ---------- */
+  const WP = [[0,0,8],[20,-12,10],[34,8,13],[8,22,9],[-22,12,11],[-18,-14,8],[0,0,6]];
+  const st = {};
+  const cam = {x:0,y:0};
+  let particles = [], rain = [], snow = [], streaks = [], flash = 0, shakeAmt = 0, trailTimer = 0, lastMsgT = -9;
+  const keys = new Set();
+
+  function resetState(){
+    Object.assign(st,{ x:0,y:0,z:0,targetZ:0,heading:0,vx:0,vy:0,battery:100,rotor:0,spin:0,
+      flying:false,landing:false,mission:null,brakeT:0,t:0 });
+    cam.x=0; cam.y=0; particles=[]; shakeAmt=0;
+    $("flightState").textContent="GROUNDED";
+  }
+  resetState();
+
+  const stars = Array.from({length:90},()=>({x:Math.random()*W,y:Math.random()*H,r:rnd(.4,1.6),p:Math.random()*6}));
+  const clouds = Array.from({length:8},()=>({x:Math.random()*(W+500),y:Math.random()*H,s:rnd(.8,1.8),sp:rnd(6,18)}));
+  for(let i=0;i<260;i++) rain.push({x:Math.random()*W,y:Math.random()*H,v:rnd(520,820),l:rnd(10,24)});
+  for(let i=0;i<140;i++) snow.push({x:Math.random()*W,y:Math.random()*H,v:rnd(30,80),r:rnd(1,3),p:Math.random()*6});
+  for(let i=0;i<46;i++) streaks.push({x:Math.random()*W,y:Math.random()*H,l:rnd(30,90),v:rnd(.7,1.4)});
+
+  function notify(m){ $("status").textContent = m; }
+  function bounds(){ return cfg.camFollow ? {x:150,y:100} : {x:55,y:35}; }
+  function effWind(){
+    const base = cfg.wind + (cfg.weather==="storm" ? 4 : 0);
+    return base*(0.75+0.25*Math.sin(st.t*.7)+0.12*Math.sin(st.t*2.3));
+  }
+
+  /* ---------- commands ---------- */
   function takeoff(){
-    if(state.battery <= 1){ notify("Battery depleted. Reset the simulator to recharge."); return; }
-    state.flying = true; state.z = Math.max(state.z, 2);
-    $("flightState").textContent = "AIRBORNE"; notify("Take-off successful. Your drone is airborne.");
+    if(st.battery<=1){ notify("Battery depleted. Reset the simulator to recharge."); return; }
+    st.flying=true; st.landing=false; st.targetZ=Math.max(st.targetZ,3);
+    notify("Spinning up rotors… lifting off.");
   }
-  function land(){
-    state.z = 0; state.vx = 0; state.vy = 0; state.flying = false; state.mission = false;
-    $("flightState").textContent = "GROUNDED"; notify("Landing complete. Flight data retained until reset.");
+  function land(auto){
+    if(!st.flying) return;
+    st.landing=true; st.targetZ=0; st.mission=null;
+    notify(auto===true ? "Battery depleted. Landing automatically." : "Landing sequence started.");
   }
-  function stabilize(){
-    state.vx = 0; state.vy = 0; notify("Stabilized: horizontal movement set to zero.");
+  function touchdown(){
+    st.z=0; st.flying=false; st.landing=false; st.mission=null; st.vx=0; st.vy=0; st.targetZ=0;
+    if(cfg.shake) shakeAmt=6;
+    burstDust(18);
+    notify("Touchdown. Flight data retained until reset.");
   }
-  function reset(){
-    Object.assign(state,{x:0,y:0,z:0,heading:0,vx:0,vy:0,battery:100,flying:false,mission:false});
-    $("flightState").textContent = "GROUNDED"; notify("Simulator reset. Battery recharged to 100%.");
+  function stabilize(){ st.brakeT=1; notify("Braking: horizontal movement damped."); }
+  function startMission(){
+    if(!st.flying) takeoff();
+    if(!st.flying) return;
+    st.landing=false; st.mission={i:0};
+    notify("Mission started: waypoint 1 of "+(WP.length-1)+".");
   }
-  function move(forward,side){
-    if(!state.flying){ notify("Take off first to enable flight controls."); return; }
-    const a = rad(state.heading);
-    state.vx += (side*Math.cos(a) + forward*Math.sin(a)) * .18;
-    state.vy += (side*Math.sin(a) - forward*Math.cos(a)) * .18;
+
+  /* ---------- particles ---------- */
+  function burstDust(n){
+    const c = THEMES[cfg.theme].dust;
+    for(let i=0;i<n;i++){
+      const a=Math.random()*Math.PI*2, s=rnd(2,6);
+      particles.push({type:"dust",x:st.x,y:st.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rnd(.6,1.1),max:1.1,size:rnd(3,8),c});
+    }
   }
-  function keydown(e){
-    const k = e.key.toLowerCase();
-    if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k)) e.preventDefault();
-    if(k===" "){ stabilize(); return; }
-    if(k==="w"||k==="arrowup") move(1,0);
-    if(k==="s"||k==="arrowdown") move(-1,0);
-    if(k==="a"||k==="arrowleft") move(0,-1);
-    if(k==="d"||k==="arrowright") move(0,1);
-    if(k==="q" && state.flying) state.heading=(state.heading+5)%360;
-    if(k==="e" && state.flying) state.heading=(state.heading-5+360)%360;
-    if(k==="r" && state.flying) state.z=clamp(state.z+1,0,50);
-    if(k==="f" && state.flying) state.z=clamp(state.z-1,0,50);
+  function spawnTrail(speed){
+    const a=rad(st.heading);
+    const bx = st.x - Math.sin(a)*.4, by = st.y + Math.cos(a)*.4;
+    particles.push({type:"trail",x:bx+rnd(-.2,.2),y:by+rnd(-.2,.2),vx:0,vy:0,life:1.3,max:1.3,
+      size:clamp(4+speed*.5,4,10),hue:(st.t*140)%360});
   }
-  window.addEventListener("keydown",keydown);
-  $("takeoff").addEventListener("click",takeoff);
-  $("land").addEventListener("click",land);
-  $("reset").addEventListener("click",reset);
-  $("stabilize").addEventListener("click",stabilize);
-  $("mission").addEventListener("click",()=>{
-    takeoff(); if(!state.flying) return;
-    state.mission=true; notify("Mini mission started: climb, move forward, rotate, then hover.");
-    state.z=8; state.vy=-2; state.heading=45;
-    setTimeout(()=>{ if(state.flying){ stabilize(); state.mission=false; notify("Mini mission complete. You executed climb → translate → rotate → hover."); } },3500);
-  });
+
+  /* ---------- update ---------- */
+  function update(dt){
+    st.t += dt;
+    const k = n => keys.has(n);
+    const f = (k("w")||k("arrowup")?1:0) - (k("s")||k("arrowdown")?1:0);
+    const s = (k("d")||k("arrowright")?1:0) - (k("a")||k("arrowleft")?1:0);
+    const r = (k("e")?1:0) - (k("q")?1:0);
+    const u = (k("r")?1:0) - (k("f")?1:0);
+    const manual = f||s||r||u;
+
+    if(manual && !st.flying && st.t-lastMsgT>2){ notify("Take off first to enable flight controls."); lastMsgT=st.t; }
+    if(manual && st.flying && st.mission){ st.mission=null; notify("Autopilot cancelled. Manual control."); }
+
+    st.rotor += ((st.flying?1:0)-st.rotor)*Math.min(1,dt*(st.flying?1.8:1.2));
+    if(st.rotor<.002) st.rotor=0;
+    st.spin += st.rotor*dt*60;
+
+    const speedNow = Math.hypot(st.vx,st.vy);
+
+    if(st.flying){
+      const a = rad(st.heading);
+      if(st.mission){
+        const wp = WP[st.mission.i], dx=wp[0]-st.x, dy=wp[1]-st.y, dist=Math.hypot(dx,dy);
+        const want = Math.min(cfg.maxSpeed*.6, dist*1.2);
+        const dvx = dist>.01 ? dx/dist*want : 0, dvy = dist>.01 ? dy/dist*want : 0;
+        const k2 = Math.min(1,dt*3);
+        st.vx += (dvx-st.vx)*k2; st.vy += (dvy-st.vy)*k2;
+        st.targetZ = wp[2];
+        if(dist>2){
+          const want = Math.atan2(dx,-dy)*180/Math.PI;
+          const diff = mod(want-st.heading+180,360)-180;
+          st.heading = mod(st.heading + clamp(diff,-120*dt,120*dt),360);
+        }
+        if(dist<1.4 && Math.abs(st.z-wp[2])<1.5){
+          st.mission.i++;
+          if(st.mission.i>=WP.length){ st.mission=null; notify("Mission complete. Returning to pad and landing."); land(); }
+          else notify("Waypoint "+st.mission.i+" reached. Next: "+(st.mission.i+1)+" of "+(WP.length-1)+".");
+        }
+      } else if(!st.landing){
+        st.vx += (s*Math.cos(a)+f*Math.sin(a))*cfg.power*dt;
+        st.vy += (s*Math.sin(a)-f*Math.cos(a))*cfg.power*dt;
+        st.heading = mod(st.heading + r*120*dt,360);
+        st.targetZ = clamp(st.targetZ + u*cfg.climb*dt, 0.8, 60);
+      }
+      if(st.brakeT>0) st.brakeT-=dt;
+      const dragK = cfg.drag + (st.brakeT>0?6:0);
+      const fac = Math.exp(-dragK*dt);
+      if(!st.mission){ st.vx*=fac; st.vy*=fac; }
+      // wind
+      const wv = effWind();
+      if(wv>0 && st.z>.5){
+        const wa=rad(cfg.windDir);
+        st.vx += Math.sin(wa)*wv*.6*dt; st.vy += -Math.cos(wa)*wv*.6*dt;
+      }
+      const sp = Math.hypot(st.vx,st.vy);
+      if(sp>cfg.maxSpeed){ st.vx*=cfg.maxSpeed/sp; st.vy*=cfg.maxSpeed/sp; }
+
+      // altitude
+      if(st.rotor>.5){
+        if(st.landing){ st.z = Math.max(0, st.z + (0-st.z)*Math.min(1,dt*1.8) - .45*dt); }
+        else st.z += (st.targetZ-st.z)*Math.min(1,dt*2.2);
+      }
+      if(st.landing && st.z<.06) touchdown();
+
+      const B = bounds();
+      st.x += st.vx*dt; st.y += st.vy*dt;
+      if(Math.abs(st.x)>B.x){ st.x=clamp(st.x,-B.x,B.x); st.vx=0; }
+      if(Math.abs(st.y)>B.y){ st.y=clamp(st.y,-B.y,B.y); st.vy=0; }
+
+      st.battery = Math.max(0, st.battery - cfg.drain*dt*(0.6+Math.hypot(st.vx,st.vy)*.08+st.z*.01));
+      if(st.battery<=0 && !st.landing) land(true);
+    }
+
+    // camera
+    const tx = cfg.camFollow ? st.x : 0, ty = cfg.camFollow ? st.y : 0;
+    cam.x += (tx-cam.x)*Math.min(1,dt*4); cam.y += (ty-cam.y)*Math.min(1,dt*4);
+
+    // effects
+    if(cfg.dust && st.rotor>.5 && st.z<3 && Math.random()<.6){
+      const a=Math.random()*Math.PI*2, s2=rnd(1.5,4);
+      particles.push({type:"dust",x:st.x,y:st.y,vx:Math.cos(a)*s2,vy:Math.sin(a)*s2,life:.8,max:.8,size:rnd(3,7),c:THEMES[cfg.theme].dust});
+    }
+    trailTimer += dt;
+    const sp2 = Math.hypot(st.vx,st.vy);
+    if(cfg.trailOn && st.flying && sp2>.4 && trailTimer>.025){ trailTimer=0; spawnTrail(sp2); }
+    for(const p of particles){ p.x+=p.vx*dt; p.y+=p.vy*dt; p.vx*=.96; p.vy*=.96; p.life-=dt; }
+    particles = particles.filter(p=>p.life>0);
+    if(particles.length>600) particles.splice(0,particles.length-600);
+    if(shakeAmt>0) shakeAmt=Math.max(0,shakeAmt-dt*14);
+    if(cfg.weather==="storm" && Math.random()<dt*.35) flash=1;
+    flash = Math.max(0, flash-dt*3.5);
+
+    // weather particles (screen space)
+    const wa=rad(cfg.windDir), ew=effWind(), wxs=Math.sin(wa)*ew*28, wys=-Math.cos(wa)*ew*28;
+    if(cfg.weather==="rain"||cfg.weather==="storm"){
+      for(const d of rain){ d.y+=d.v*dt; d.x+=wxs*dt*2; if(d.y>H||d.x<-30||d.x>W+30){ d.y=-20; d.x=Math.random()*W; } }
+    }
+    if(cfg.weather==="snow"){
+      for(const f of snow){ f.y+=f.v*dt+wys*dt; f.x+=Math.sin(st.t+f.p)*18*dt+wxs*dt; if(f.y>H){f.y=-5;f.x=Math.random()*W;} if(f.x<-5)f.x=W; if(f.x>W+5)f.x=0; }
+    }
+    if(ew>.3){
+      const m=Math.hypot(Math.sin(wa),Math.cos(wa))||1;
+      for(const q of streaks){ q.x+=Math.sin(wa)/m*ew*60*q.v*dt; q.y+=-Math.cos(wa)/m*ew*60*q.v*dt;
+        if(q.x<-100)q.x=W+50; if(q.x>W+100)q.x=-50; if(q.y<-100)q.y=H+50; if(q.y>H+100)q.y=-50; }
+    }
+    updateSound(sp2);
+    updateTelemetry(sp2);
+  }
+
+  /* ---------- sound ---------- */
+  let ac=null, osc=null, gain=null, lp=null;
+  function updateSound(speed){
+    if(!cfg.sound){ if(gain) gain.gain.setTargetAtTime(0,ac.currentTime,.1); return; }
+    if(!ac){
+      try{
+        ac=new (window.AudioContext||window.webkitAudioContext)();
+        osc=ac.createOscillator(); osc.type="sawtooth";
+        lp=ac.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=600;
+        gain=ac.createGain(); gain.gain.value=0;
+        osc.connect(lp); lp.connect(gain); gain.connect(ac.destination); osc.start();
+      }catch(e){ cfg.sound=false; return; }
+    }
+    if(ac.state==="suspended") ac.resume();
+    osc.frequency.setTargetAtTime(55+st.rotor*130+speed*5+st.z*.8,ac.currentTime,.08);
+    gain.gain.setTargetAtTime(st.rotor*.04,ac.currentTime,.1);
+  }
+
+  /* ---------- drawing ---------- */
+  function S(){ return 8*cfg.zoom; }
+  const sx = x => W/2+(x-cam.x)*S();
+  const sy = y => H/2+(y-cam.y)*S();
+
+  function drawBackground(th){
+    const g = ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,th.g1); g.addColorStop(1,th.g2);
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+
+    if(th.stars>0){
+      for(const s of stars){
+        ctx.globalAlpha = th.stars*(.35+.65*Math.abs(Math.sin(st.t*1.2+s.p)));
+        ctx.fillStyle="#fff"; ctx.beginPath();
+        ctx.arc(mod(s.x-cam.x*S()*.1,W),mod(s.y-cam.y*S()*.1,H),s.r,0,7); ctx.fill();
+      }
+      ctx.globalAlpha=1;
+    }
+    if(cfg.grid){
+      const step=6*S();
+      ctx.strokeStyle=th.grid; ctx.lineWidth=1;
+      const ox=mod(W/2-cam.x*S(),step), oy=mod(H/2-cam.y*S(),step);
+      ctx.beginPath();
+      for(let x=ox-step;x<W+step;x+=step){ ctx.moveTo(x,0); ctx.lineTo(x,H); }
+      for(let y=oy-step;y<H+step;y+=step){ ctx.moveTo(0,y); ctx.lineTo(W,y); }
+      ctx.stroke();
+    }
+    // world boundary
+    const B=bounds();
+    ctx.strokeStyle="rgba(255,120,120,.35)"; ctx.setLineDash([10,8]); ctx.lineWidth=2;
+    ctx.strokeRect(sx(-B.x),sy(-B.y),B.x*2*S(),B.y*2*S()); ctx.setLineDash([]);
+  }
+
+  function drawPad(th){
+    const px=sx(0), py=sy(0), R=4.75*S();
+    ctx.save();
+    ctx.beginPath(); ctx.arc(px,py,R,0,7); ctx.fillStyle="rgba(30,55,80,.75)"; ctx.fill();
+    ctx.strokeStyle=th.accent; ctx.globalAlpha=.7; ctx.lineWidth=2; ctx.stroke();
+    const pulse=(st.t%2)/2;
+    ctx.globalAlpha=.5*(1-pulse); ctx.beginPath(); ctx.arc(px,py,R*(1+pulse*.7),0,7); ctx.stroke();
+    ctx.globalAlpha=.9; ctx.fillStyle=th.accent; ctx.font="bold "+Math.round(R*.9)+"px system-ui";
+    ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText("H",px,py+1);
+    ctx.globalAlpha=.7; ctx.font="12px system-ui"; ctx.fillText("HOME / TAKE-OFF PAD",px,py+R+16);
+    ctx.restore();
+  }
+
+  function drawPath(){
+    if(!cfg.showPath) return;
+    ctx.save();
+    ctx.setLineDash([6,8]); ctx.lineDashOffset=-st.t*20;
+    ctx.strokeStyle="rgba(244,199,107,.55)"; ctx.lineWidth=2;
+    ctx.beginPath();
+    WP.forEach((w,i)=>{ i? ctx.lineTo(sx(w[0]),sy(w[1])) : ctx.moveTo(sx(w[0]),sy(w[1])); });
+    ctx.stroke(); ctx.setLineDash([]);
+    WP.forEach((w,i)=>{
+      if(i===0||i===WP.length-1) return;
+      const active = st.mission && st.mission.i===i;
+      const r=9+(active?3*Math.sin(st.t*6):0);
+      ctx.beginPath(); ctx.arc(sx(w[0]),sy(w[1]),r,0,7);
+      ctx.fillStyle=active?"#f4c76b":"rgba(244,199,107,.25)"; ctx.fill();
+      ctx.strokeStyle="#f4c76b"; ctx.stroke();
+      ctx.fillStyle=active?"#1b1a16":"#f4c76b"; ctx.font="bold 11px system-ui";
+      ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText(i,sx(w[0]),sy(w[1])+1);
+    });
+    ctx.restore();
+  }
+
+  function drawClouds(th){
+    if(th.cloud<=0) return;
+    ctx.save();
+    for(const c of clouds){
+      const px=mod(c.x-cam.x*S()*1.5+st.t*c.sp,W+500)-250, py=mod(c.y-cam.y*S()*1.5,H+300)-150;
+      ctx.fillStyle="rgba("+th.cloudTint+","+th.cloud*.55+")";
+      for(let i=0;i<5;i++){
+        ctx.beginPath(); ctx.ellipse(px+i*34*c.s-68*c.s,py+Math.sin(i*1.7)*10*c.s,48*c.s,26*c.s,0,0,7); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawParticles(){
+    ctx.save();
+    for(const p of particles){
+      const k=p.life/p.max, px=sx(p.x), py=sy(p.y);
+      if(p.type==="dust"){
+        ctx.fillStyle="rgba("+p.c+","+(.38*k)+")";
+        ctx.beginPath(); ctx.arc(px,py,p.size*(1.6-k)*cfg.zoom,0,7); ctx.fill();
+      } else {
+        const col = cfg.trailStyle==="rainbow" ? "hsl("+p.hue+",95%,60%)" : cfg.trailColor;
+        ctx.globalAlpha = k*.8;
+        ctx.fillStyle = col;
+        if(cfg.trailStyle==="dots"){ ctx.beginPath(); ctx.arc(px,py,2.5*cfg.zoom,0,7); ctx.fill(); }
+        else {
+          ctx.globalCompositeOperation="lighter";
+          ctx.shadowColor=col; ctx.shadowBlur=12;
+          ctx.beginPath(); ctx.arc(px,py,p.size*k*cfg.zoom,0,7); ctx.fill();
+          ctx.shadowBlur=0; ctx.globalCompositeOperation="source-over";
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function bodyPath(shape){
+    ctx.beginPath();
+    if(shape==="circle"){ ctx.arc(0,0,16,0,7); }
+    else if(shape==="hex"){ for(let i=0;i<6;i++){ const a=rad(i*60-90); i?ctx.lineTo(Math.cos(a)*19,Math.sin(a)*19):ctx.moveTo(Math.cos(a)*19,Math.sin(a)*19);} ctx.closePath(); }
+    else if(shape==="stealth"){ ctx.moveTo(0,-24); ctx.lineTo(16,10); ctx.lineTo(0,17); ctx.lineTo(-16,10); ctx.closePath(); }
+    else { ctx.roundRect ? ctx.roundRect(-14,-18,28,36,9) : ctx.rect(-14,-18,28,36); }
+  }
+
+  function drawDrone(th){
+    const gx=sx(st.x), gy=sy(st.y), z=st.z;
+    const lift = z*1.3*cfg.zoom;
+    const bob = cfg.bob && st.flying ? Math.sin(st.t*3)*1.6+Math.sin(st.t*5.3)*.6 : 0;
+    const sc = (1+z*.008)*cfg.size*cfg.zoom;
+    const a = rad(st.heading);
+    const lf = st.vx*Math.sin(a)-st.vy*Math.cos(a), ls = st.vx*Math.cos(a)+st.vy*Math.sin(a);
+
+    // shadow
+    ctx.save(); ctx.translate(gx,gy);
+    ctx.globalAlpha = clamp(.42-z*.006,.12,.42);
+    ctx.fillStyle="#000";
+    ctx.beginPath(); ctx.ellipse(z*.25,z*.2,46*sc*(1-z*.004),20*sc*(1-z*.004),0,0,7); ctx.fill();
+    ctx.restore();
+
+    // prop-wash ring on ground when low
+    if(st.rotor>.5 && z<4){
+      ctx.save(); ctx.strokeStyle="rgba(255,255,255,"+(.18*(1-z/4))+")"; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(gx,gy,(34+6*Math.sin(st.t*12))*sc,0,7); ctx.stroke(); ctx.restore();
+    }
+
+    ctx.save();
+    ctx.translate(gx,gy-lift+bob);
+    ctx.rotate(a);
+    ctx.transform(1,clamp(-lf*.006,-.1,.1),clamp(ls*.008,-.14,.14),1,0,0);
+    ctx.scale(sc,sc);
+
+    const n=cfg.arms, start = n===4 ? (cfg.layout==="x"?45:0) : n===6 ? 0 : 22.5;
+    const L=44;
+    const blink = (Math.sin(st.t*8)>0) ? 1 : .35;
+
+    // arms
+    ctx.lineCap="round"; ctx.lineWidth=7; ctx.strokeStyle=cfg.armColor;
+    const pts=[];
+    for(let i=0;i<n;i++){
+      const ang=rad(start+i*360/n); pts.push({x:Math.sin(ang)*L,y:-Math.cos(ang)*L,i});
+    }
+    pts.forEach(p=>{ ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(p.x,p.y); ctx.stroke(); });
+
+    // body
+    bodyPath(cfg.shape);
+    ctx.fillStyle=cfg.bodyColor; ctx.fill();
+    ctx.lineWidth=2.5; ctx.strokeStyle=cfg.armColor; ctx.stroke();
+    // nose marker
+    ctx.fillStyle=cfg.propColor; ctx.beginPath(); ctx.moveTo(0,-23); ctx.lineTo(-7,-10); ctx.lineTo(7,-10); ctx.closePath(); ctx.fill();
+    // camera lens
+    ctx.fillStyle="#0b1725"; ctx.beginPath(); ctx.arc(0,-3,6,0,7); ctx.fill();
+    ctx.fillStyle=th.accent; ctx.globalAlpha=.8; ctx.beginPath(); ctx.arc(-1.5,-4.5,2,0,7); ctx.fill(); ctx.globalAlpha=1;
+
+    // motors + props
+    pts.forEach(p=>{
+      const front = p.y < -2;
+      ctx.beginPath(); ctx.arc(p.x,p.y,10,0,7); ctx.fillStyle="#13202f"; ctx.fill();
+      ctx.lineWidth=2; ctx.strokeStyle=cfg.armColor; ctx.stroke();
+      // LED
+      const led = front ? cfg.ledFront : cfg.ledRear;
+      ctx.save();
+      if(cfg.glowLights){ ctx.shadowColor=led; ctx.shadowBlur=14*blink; }
+      ctx.globalAlpha = st.flying||st.rotor>0 ? blink : .5;
+      ctx.fillStyle=led; ctx.beginPath(); ctx.arc(p.x,p.y,4,0,7); ctx.fill();
+      ctx.restore();
+      // rotating blades
+      ctx.save(); ctx.translate(p.x,p.y);
+      const dir = p.i%2?-1:1, R=25;
+      const blur = clamp(st.rotor,0,1);
+      if(blur>.05){
+        ctx.globalAlpha=.10+.22*blur; ctx.fillStyle=cfg.propColor;
+        ctx.beginPath(); ctx.arc(0,0,R,0,7); ctx.fill();
+      }
+      ctx.rotate(st.spin*dir*.5 + p.i);
+      ctx.globalAlpha = 1-.65*blur; ctx.fillStyle=cfg.propColor;
+      for(let b=0;b<cfg.blades;b++){
+        ctx.save(); ctx.rotate(b*Math.PI*2/cfg.blades);
+        ctx.beginPath(); ctx.ellipse(R/2,0,R/2,3.2,0,0,7); ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
+  function drawWeather(th){
+    ctx.save();
+    const ew=effWind(), wa=rad(cfg.windDir);
+    if(ew>.3){
+      ctx.strokeStyle="rgba(255,255,255,"+clamp(.04+ew*.012,.05,.2)+")"; ctx.lineWidth=1.5;
+      ctx.beginPath();
+      for(const q of streaks){ const dx=Math.sin(wa)*q.l, dy=-Math.cos(wa)*q.l; ctx.moveTo(q.x,q.y); ctx.lineTo(q.x+dx,q.y+dy); }
+      ctx.stroke();
+    }
+    if(cfg.weather==="rain"||cfg.weather==="storm"){
+      ctx.strokeStyle="rgba(170,200,235,.45)"; ctx.lineWidth=1.3; ctx.beginPath();
+      const drift=Math.sin(wa)*ew*1.2;
+      for(const d of rain){ ctx.moveTo(d.x,d.y); ctx.lineTo(d.x+drift*2,d.y+d.l); }
+      ctx.stroke();
+      if(cfg.weather==="storm"){ ctx.fillStyle="rgba(10,15,30,.28)"; ctx.fillRect(0,0,W,H); }
+    }
+    if(cfg.weather==="snow"){
+      ctx.fillStyle="rgba(255,255,255,.85)";
+      for(const f of snow){ ctx.beginPath(); ctx.arc(f.x,f.y,f.r,0,7); ctx.fill(); }
+    }
+    if(flash>0){ ctx.fillStyle="rgba(230,240,255,"+flash*.55+")"; ctx.fillRect(0,0,W,H); }
+    ctx.restore();
+  }
+
+  function drawMinimap(){
+    const mw=130, mh=88, mx=W-mw-14, my=H-mh-34, B={x:150,y:100};
+    ctx.save();
+    ctx.fillStyle="rgba(8,17,31,.72)"; ctx.strokeStyle="rgba(86,216,232,.5)"; ctx.lineWidth=1.5;
+    ctx.fillRect(mx,my,mw,mh); ctx.strokeRect(mx,my,mw,mh);
+    const mxp = x => mx+mw/2+x/B.x*mw/2, myp = y => my+mh/2+y/B.y*mh/2;
+    ctx.fillStyle="#f4c76b"; WP.slice(1,-1).forEach(w=>{ ctx.fillRect(mxp(w[0])-2,myp(w[1])-2,4,4); });
+    ctx.strokeStyle="#9db0c7"; ctx.strokeRect(mxp(-4)-1,myp(-4)-1,2,2);
+    ctx.fillStyle="#56d8e8"; ctx.beginPath(); ctx.arc(mxp(st.x),myp(st.y),3.5,0,7); ctx.fill();
+    ctx.fillStyle="#9db0c7"; ctx.font="10px system-ui"; ctx.textAlign="left"; ctx.fillText("MAP",mx+5,my+12);
+    ctx.restore();
+  }
+
+  function drawHUD(th){
+    ctx.save();
+    ctx.fillStyle="#d8e7f5"; ctx.font="bold 16px system-ui"; ctx.fillText("VIRTUAL FLIGHT ZONE",22,32);
+    ctx.font="13px ui-monospace,monospace"; ctx.fillStyle="#9db0c7";
+    ctx.fillText("ALT "+st.z.toFixed(1)+" m",22,56);
+    ctx.fillText("HDG "+String(Math.round(st.heading)).padStart(3,"0")+"°",22,76);
+    ctx.fillText("THEME "+cfg.theme.toUpperCase()+"  WX "+cfg.weather.toUpperCase(),22,96);
+    // compass
+    const cx=W-58, cy=62, r=34;
+    ctx.strokeStyle="rgba(157,176,199,.6)"; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.arc(cx,cy,r,0,7); ctx.stroke();
+    ctx.save(); ctx.translate(cx,cy); ctx.rotate(-rad(st.heading));
+    ctx.fillStyle="#ff6b6b"; ctx.font="bold 12px system-ui"; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText("N",0,-r+9);
+    ctx.fillStyle="#9db0c7"; ctx.fillText("E",r-9,0); ctx.fillText("S",0,r-9); ctx.fillText("W",-r+9,0);
+    ctx.restore();
+    ctx.fillStyle=th.accent; ctx.beginPath(); ctx.moveTo(cx,cy-12); ctx.lineTo(cx-6,cy+8); ctx.lineTo(cx+6,cy+8); ctx.closePath(); ctx.fill();
+    // wind arrow
+    const ew=effWind();
+    if(ew>.2){
+      ctx.save(); ctx.translate(cx,cy+r+28); ctx.rotate(rad(cfg.windDir));
+      ctx.strokeStyle="#9db0c7"; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(0,10); ctx.lineTo(0,-10); ctx.moveTo(-5,-5); ctx.lineTo(0,-11); ctx.lineTo(5,-5); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle="#9db0c7"; ctx.font="11px system-ui"; ctx.textAlign="center"; ctx.fillText("WIND",cx,cy+r+54);
+    }
+    // low battery
+    if(st.battery<20 && st.battery>0 && Math.sin(st.t*7)>0){
+      ctx.fillStyle="#ff6b6b"; ctx.font="bold 15px system-ui"; ctx.textAlign="center"; ctx.fillText("⚠ LOW BATTERY",W/2,34);
+    }
+    ctx.textAlign="right"; ctx.fillStyle="#9db0c7"; ctx.font="13px ui-monospace,monospace";
+    ctx.fillText("SIMULATION ONLY",W-16,H-14);
+    ctx.restore();
+  }
 
   function draw(){
-    const w=canvas.width,h=canvas.height;
-    ctx.clearRect(0,0,w,h);
-    // Flight grid
-    ctx.fillStyle="#0b1725"; ctx.fillRect(0,0,w,h);
-    ctx.strokeStyle="#1b3046"; ctx.lineWidth=1;
-    for(let x=0;x<w;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
-    for(let y=0;y<h;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
-    // Horizon and landing pad
-    ctx.strokeStyle="#2e5268"; ctx.setLineDash([8,8]);
-    ctx.beginPath();ctx.moveTo(0,h/2);ctx.lineTo(w,h/2);ctx.stroke();ctx.setLineDash([]);
-    const cx=w/2+state.x*8, cy=h/2+state.y*8;
-    ctx.beginPath();ctx.arc(w/2,h/2,38,0,Math.PI*2);ctx.strokeStyle="#47627c";ctx.lineWidth=2;ctx.stroke();
-    ctx.fillStyle="#1b3148";ctx.fill();
-    ctx.fillStyle="#9db0c7";ctx.font="12px system-ui";ctx.fillText("HOME / TAKE-OFF PAD",w/2-57,h/2+58);
-    // Drone shadow and body
-    ctx.save(); ctx.translate(cx,cy);
-    const scale=1+state.z*.006;
-    ctx.scale(scale,scale);
-    ctx.fillStyle="#0008";ctx.beginPath();ctx.ellipse(5,13,43,18,0,0,Math.PI*2);ctx.fill();
-    ctx.rotate(rad(-state.heading));
-    ctx.strokeStyle="#56d8e8";ctx.lineWidth=8;ctx.lineCap="round";
-    [[-35,-25,35,25],[-35,25,35,-25]].forEach(p=>{ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(p[2],p[3]);ctx.stroke();});
-    [[-35,-25],[35,25],[-35,25],[35,-25]].forEach((p,i)=>{
-      ctx.beginPath();ctx.arc(p[0],p[1],13,0,Math.PI*2);
-      ctx.fillStyle=i<2?"#f4c76b":"#56d8e8";ctx.fill();
-      ctx.strokeStyle="#dceaf7";ctx.lineWidth=2;ctx.stroke();
-    });
-    ctx.fillStyle="#eaf2fb";ctx.fillRect(-15,-11,30,22);
-    ctx.fillStyle="#f4c76b";ctx.beginPath();ctx.moveTo(0,-22);ctx.lineTo(-8,-8);ctx.lineTo(8,-8);ctx.closePath();ctx.fill();
+    const th=THEMES[cfg.theme];
+    ctx.save();
+    if(shakeAmt>0) ctx.translate(rnd(-shakeAmt,shakeAmt),rnd(-shakeAmt,shakeAmt));
+    drawBackground(th);
+    drawPad(th);
+    drawPath();
+    drawParticles();
+    drawDrone(th);
+    drawClouds(th);
+    drawWeather(th);
     ctx.restore();
-    // HUD
-    ctx.fillStyle="#d8e7f5";ctx.font="bold 16px system-ui";
-    ctx.fillText("VIRTUAL FLIGHT ZONE",22,32);
-    ctx.font="13px ui-monospace,monospace";ctx.fillStyle="#9db0c7";
-    ctx.fillText("ALT "+state.z.toFixed(1)+" m",22,56);
-    ctx.fillText("HDG "+String(Math.round(state.heading)).padStart(3,"0")+"°",22,76);
-    ctx.fillText("SIMULATION ONLY",w-170,h-20);
-    // Telemetry
-    const speed=Math.hypot(state.vx,state.vy);
-    $("altitude").textContent=state.z.toFixed(1)+" m";
+    // vignette
+    const v=ctx.createRadialGradient(W/2,H/2,H*.45,W/2,H/2,H*.9);
+    v.addColorStop(0,"rgba(0,0,0,0)"); v.addColorStop(1,"rgba(0,0,0,.38)");
+    ctx.fillStyle=v; ctx.fillRect(0,0,W,H);
+    if(cfg.hud) drawHUD(th);
+    if(cfg.minimap) drawMinimap();
+  }
+
+  function updateTelemetry(speed){
+    $("altitude").textContent=st.z.toFixed(1)+" m";
     $("speed").textContent=(speed*3.6).toFixed(1)+" km/h";
-    $("heading").textContent=String(Math.round(state.heading)).padStart(3,"0")+"°";
-    $("battery").textContent=Math.round(state.battery)+"%";
-    $("batteryBar").style.width=state.battery+"%";
-    $("batteryBar").style.background=state.battery<20?"#ff6b6b":"#56d8e8";
-    $("posX").textContent=state.x.toFixed(1);
-    $("posY").textContent=state.y.toFixed(1);
+    $("heading").textContent=String(Math.round(st.heading)%360).padStart(3,"0")+"°";
+    $("battery").textContent=Math.round(st.battery)+"%";
+    $("batteryBar").style.width=st.battery+"%";
+    $("batteryBar").style.background=st.battery<20?"#ff6b6b":"#56d8e8";
+    $("posX").textContent=st.x.toFixed(1);
+    $("posY").textContent=st.y.toFixed(1);
+    $("rpm").textContent=Math.round(st.rotor*(5200+st.z*20+speed*60));
+    $("windT").textContent=effWind().toFixed(1)+" m/s";
+    const label = st.mission ? "AUTOPILOT" : st.landing ? "LANDING" : st.flying ? (st.rotor<.5?"SPINNING UP":"AIRBORNE") : (st.rotor>.02?"SPINNING DOWN":"GROUNDED");
+    $("flightState").textContent=label;
   }
-  function tick(){
-    if(state.flying){
-      state.x=clamp(state.x+state.vx,-48,48);
-      state.y=clamp(state.y+state.vy,-30,30);
-      state.vx*=.94; state.vy*=.94;
-      state.battery=Math.max(0,state.battery-(.025+state.z*.0008));
-      if(state.battery===0){ land(); notify("Battery depleted. Drone landed automatically."); }
+
+  /* ---------- UI ---------- */
+  const GROUPS = [
+    ["🚁 Drone look", true, [
+      ["shape","Body shape","select",[["rounded","Rounded"],["hex","Hexagon"],["circle","Pod"],["stealth","Stealth"]]],
+      ["arms","Rotor arms","select",[[4,"Quad (4)"],[6,"Hexa (6)"],[8,"Octo (8)"]]],
+      ["layout","Quad layout","select",[["x","X frame"],["plus","+ frame"]]],
+      ["blades","Blades","select",[[2,"2 blades"],[3,"3 blades"],[4,"4 blades"]]],
+      ["size","Drone size","range",.6,1.6,.05],
+      ["bodyColor","Body color","color"],["armColor","Arm color","color"],["propColor","Propeller color","color"],
+      ["ledFront","Front LEDs","color"],["ledRear","Rear LEDs","color"],
+      ["glowLights","Glowing LEDs","check"]
+    ]],
+    ["✨ Effects", false, [
+      ["trailOn","Motion trail","check"],
+      ["trailStyle","Trail style","select",[["glow","Glow"],["rainbow","Rainbow"],["dots","Dots"]]],
+      ["trailColor","Trail color","color"],
+      ["dust","Prop-wash dust","check"],
+      ["bob","Hover bobbing","check"],
+      ["shake","Landing shake","check"]
+    ]],
+    ["🌦 Weather & wind", false, [
+      ["weather","Weather","select",[["clear","Clear"],["rain","Rain"],["snow","Snow"],["storm","Storm"]]],
+      ["wind","Wind speed","range",0,10,.5],
+      ["windDir","Wind direction","range",0,360,5]
+    ]],
+    ["🎛 Flight tuning", false, [
+      ["power","Thrust power","range",6,30,1],
+      ["maxSpeed","Top speed","range",4,25,1],
+      ["drag","Air drag","range",.5,4,.1],
+      ["climb","Climb rate","range",2,12,.5],
+      ["drain","Battery drain","range",0,2,.05],
+      ["timeScale","Sim speed","range",.25,2,.05]
+    ]],
+    ["🌍 World & view", false, [
+      ["theme","Environment","select",[["night","Night"],["day","Day"],["sunset","Sunset"],["neon","Neon"],["mars","Mars"]]],
+      ["camFollow","Camera follow","check"],
+      ["zoom","Zoom","range",.6,1.6,.05],
+      ["grid","Show grid","check"],
+      ["showPath","Mission path","check"],
+      ["minimap","Mini-map","check"],
+      ["hud","HUD overlay","check"],
+      ["sound","Rotor sound","check"]
+    ]]
+  ];
+
+  const inputs = {};
+  const host = $("custom");
+  GROUPS.forEach(([title,open,items])=>{
+    const d=document.createElement("details"); if(open) d.open=true;
+    const s=document.createElement("summary"); s.textContent=title; d.appendChild(s);
+    const g=document.createElement("div"); g.className="grp";
+    items.forEach(it=>{
+      const [key,label,type,a,b,c]=it;
+      const row=document.createElement("label"); row.className="row"+(type==="range"?"":" short");
+      const t=document.createElement("span"); t.textContent=label; row.appendChild(t);
+      let el, out;
+      if(type==="select"){
+        el=document.createElement("select");
+        a.forEach(([v,l])=>{ const o=document.createElement("option"); o.value=v; o.textContent=l; el.appendChild(o); });
+      } else {
+        el=document.createElement("input");
+        if(type==="color") el.type="color";
+        else if(type==="check") el.type="checkbox";
+        else { el.type="range"; el.min=a; el.max=b; el.step=c; out=document.createElement("output"); }
+      }
+      el.addEventListener("input",()=>{
+        let v;
+        if(type==="check") v=el.checked;
+        else if(type==="range") v=parseFloat(el.value);
+        else if(type==="select") v = typeof DEFAULTS[key]==="number" ? Number(el.value) : el.value;
+        else v=el.value;
+        cfg[key]=v; if(out) out.textContent=v;
+        if(key==="sound" && v && ac && ac.state==="suspended") ac.resume();
+        saveCfg();
+      });
+      row.appendChild(el); if(out) row.appendChild(out);
+      g.appendChild(row); inputs[key]={el,type,out};
+    });
+    d.appendChild(g); host.appendChild(d);
+  });
+  function syncUI(){
+    for(const k in inputs){
+      const {el,type,out}=inputs[k];
+      if(type==="check") el.checked=!!cfg[k]; else el.value=cfg[k];
+      if(out) out.textContent=cfg[k];
     }
-    draw(); requestAnimationFrame(tick);
   }
-  draw(); tick();
+  syncUI();
+
+  const PRESETS = {
+    "Racer":   {shape:"stealth",arms:4,layout:"x",blades:3,size:.85,bodyColor:"#ff3b3b",armColor:"#1d2733",propColor:"#ffe14a",ledFront:"#ffffff",ledRear:"#ff3b3b",trailStyle:"rainbow",power:24,maxSpeed:20,drag:1,climb:9},
+    "Cinema":  {shape:"hex",arms:6,blades:2,size:1.15,bodyColor:"#eaf2fb",armColor:"#9db0c7",propColor:"#56d8e8",ledFront:"#56ff9a",ledRear:"#ff4d6d",trailStyle:"glow",trailColor:"#9db0c7",power:8,maxSpeed:7,drag:2.4,climb:3},
+    "Stealth": {shape:"stealth",arms:4,layout:"plus",blades:2,size:1,bodyColor:"#222a33",armColor:"#3a4656",propColor:"#6b7a8c",ledFront:"#1a1f26",ledRear:"#5a0a14",trailOn:false,theme:"night",glowLights:false},
+    "Rescue":  {shape:"circle",arms:8,blades:4,size:1.25,bodyColor:"#ffffff",armColor:"#ff7a1a",propColor:"#ffffff",ledFront:"#ffffff",ledRear:"#ff2a2a",trailStyle:"dots",trailColor:"#ff7a1a",power:12,maxSpeed:10,drag:1.8}
+  };
+  Object.keys(PRESETS).forEach(name=>{
+    const b=document.createElement("button"); b.textContent=name;
+    b.addEventListener("click",()=>{ Object.assign(cfg,PRESETS[name]); syncUI(); saveCfg(); notify("Preset applied: "+name+"."); });
+    $("presets").appendChild(b);
+  });
+
+  const hex = n => "#"+Math.floor(n).toString(16).padStart(6,"0");
+  $("randomize").addEventListener("click",()=>{
+    const hue=()=>"hsl("+Math.floor(rnd(0,360))+",85%,60%)";
+    const toHex = css => { const c=document.createElement("canvas").getContext("2d"); c.fillStyle=css; return c.fillStyle; };
+    const pick = a => a[Math.floor(Math.random()*a.length)];
+    Object.assign(cfg,{
+      shape:pick(["rounded","hex","circle","stealth"]), arms:pick([4,6,8]), layout:pick(["x","plus"]), blades:pick([2,3,4]),
+      size:+rnd(.8,1.3).toFixed(2), bodyColor:toHex(hue()), armColor:toHex(hue()), propColor:toHex(hue()),
+      ledFront:toHex(hue()), ledRear:toHex(hue()), trailColor:toHex(hue()), trailStyle:pick(["glow","rainbow","dots"])
+    });
+    syncUI(); saveCfg(); notify("Random drone generated.");
+  });
+  $("resetCfg").addEventListener("click",()=>{ cfg=Object.assign({},DEFAULTS); syncUI(); saveCfg(); notify("Customization reset to defaults."); });
+  $("shot").addEventListener("click",()=>{
+    canvas.toBlob(b=>{ const a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download="drone-flight.png"; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); });
+    notify("Photo saved.");
+  });
+
+  /* ---------- input ---------- */
+  const isForm = t => t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) && t.type!=="checkbox";
+  window.addEventListener("keydown",e=>{
+    if(isForm(e.target)) return;
+    const k=e.key.toLowerCase();
+    if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k)) e.preventDefault();
+    if(k===" "){ if(!e.repeat) stabilize(); return; }
+    keys.add(k);
+  });
+  window.addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
+  window.addEventListener("blur",()=>keys.clear());
+  document.addEventListener("click",e=>{ if(e.target.matches("button")) e.target.blur(); });
+  $("takeoff").addEventListener("click",takeoff);
+  $("land").addEventListener("click",()=>land());
+  $("stabilize").addEventListener("click",stabilize);
+  $("reset").addEventListener("click",()=>{ resetState(); notify("Simulator reset. Battery recharged to 100%."); });
+  $("mission").addEventListener("click",startMission);
+
+  /* ---------- loop ---------- */
+  let last=performance.now();
+  function frame(now){
+    const dt=Math.min(.05,(now-last)/1000)*cfg.timeScale; last=now;
+    update(dt); draw(); requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
 })();
 </script>
 </body>
